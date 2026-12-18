@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mongopli</string>
+    <string name="home_intro">Paste a MongoDB URI. Mongopli lists databases, collections and documents — like folders on a phone.</string>
+    <string name="uri_label">MongoDB URI</string>
+    <string name="uri_hint">mongodb://… or mongodb+srv://…</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="saved">Saved connections</string>
+    <string name="save_connection">Save connection</string>
+    <string name="name_optional">Name (optional)</string>
+    <string name="databases">Databases</string>
+    <string name="collections">Collections</string>
+    <string name="documents">Documents</string>
+    <string name="indexes">Indexes</string>
+    <string name="filter">Filter (JSON)</string>
+    <string name="filter_hint">{"status":"active"}</string>
+    <string name="apply_filter">Apply</string>
+    <string name="clear_filter">Clear</string>
+    <string name="reload">Reload</string>
+    <string name="new_document">New document</string>
+    <string name="save_document">Save</string>
+    <string name="delete_document">Delete</string>
+    <string name="copy_json">Copy JSON</string>
+    <string name="more_options">More options</string>
+    <string name="theme">Theme</string>
+    <string name="about">About</string>
+    <string name="about_text">Mongopli browses MongoDB the way Wrappli wraps websites: paste an address, open folders, stay signed into your cluster on this phone. Free software by Empire Tech Labs.</string>
+    <string name="empty_dbs">No databases (or none you can see).</string>
+    <string name="empty_cols">No collections in this database.</string>
+    <string name="empty_docs">No documents match.</string>
+    <string name="count_docs">%1$d documents</string>
+    <string name="connecting">Connecting…</string>
+    <string name="error_generic">Something went wrong.</string>
+    <string name="forget">Forget</string>
+    <string name="open">Open</string>
+    <string name="system_db_hint">System databases are hidden unless you turn them on.</string>
+    <string name="show_system">Show system databases</string>
+    <string name="stats">Stats</string>
+    <string name="load_more">Load more</string>
+</resources>

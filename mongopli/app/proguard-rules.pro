@@ -1,0 +1,6 @@
+-keep class com.mongodb.** { *; }
+-keep class org.bson.** { *; }
+-dontwarn com.mongodb.**
+-dontwarn org.bson.**
+-dontwarn javax.naming.**
+-dontwarn javax.net.ssl.**
