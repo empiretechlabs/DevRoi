@@ -35,22 +35,33 @@ class MongoSession {
         }
 
         AndroidDns.ensureConfigured()
+        val dns = AndroidDns.client()
 
-        // Prefer expanding SRV ourselves so the driver never touches JNDI on Android.
+        // Never feed mongodb+srv to ConnectionString without a DnsClient — the no-arg
+        // constructor uses JNDI (javax.naming), which Android does not have.
         val connectUri = if (trimmed.startsWith("mongodb+srv://")) {
-            runCatching { AndroidDns.expandSrvUri(trimmed) }
-                .onFailure { Log.w(TAG, "SRV expand failed, using driver dnsClient: $it") }
-                .getOrDefault(trimmed)
+            try {
+                AndroidDns.expandSrvUri(trimmed)
+            } catch (t: Throwable) {
+                Log.e(TAG, "SRV expand failed", t)
+                throw Exception(
+                    "Could not resolve Atlas host (DNS). Check network and URI.",
+                    t,
+                )
+            }
         } else {
             trimmed
         }
-        Log.i(TAG, "Connecting (${if (connectUri.startsWith("mongodb+srv")) "srv" else "direct"})")
+        check(!connectUri.startsWith("mongodb+srv://")) {
+            "Internal error: SRV URI was not expanded for Android"
+        }
+        Log.i(TAG, "Connecting (direct hosts)")
 
         var created: MongoClient? = null
         try {
             val builder = MongoClientSettings.builder()
-                .applyConnectionString(ConnectionString(connectUri))
-                .dnsClient(AndroidDns.client())
+                .applyConnectionString(ConnectionString(connectUri, dns))
+                .dnsClient(dns)
                 .applyToSocketSettings {
                     it.connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
                 }
@@ -171,17 +182,21 @@ class MongoSession {
         name == "admin" || name == "local" || name == "config"
 
     private fun wrapConnectError(t: Throwable): Exception {
-        val msg = t.message ?: t.javaClass.simpleName
+        val msg = generateSequence(t) { it.cause }.mapNotNull { it.message }.joinToString(" ← ")
+            .ifBlank { t.javaClass.simpleName }
         val hint = when {
-            msg.contains("JNDI", true) || msg.contains("javax.naming", true) ->
-                "DNS/SRV failed on Android. Try again or use a mongodb:// URI."
+            msg.contains("InitialDirContext", true) ||
+                msg.contains("javax.naming", true) ||
+                msg.contains("JNDI", true) ->
+                "Android blocked Java DNS (JNDI). Update DevRoi or use a mongodb:// URI from Atlas."
             msg.contains("Timed out", true) || msg.contains("timeout", true) ->
                 "Could not reach the cluster (timeout). Check network and URI."
             msg.contains("not authorized", true) || msg.contains("Authentication", true) ->
                 "Authentication failed. Check user and password."
-            msg.contains("UnknownHost", true) || msg.contains("SRV", true) ->
-                "Could not resolve the host. Check the URI."
-            else -> msg
+            msg.contains("UnknownHost", true) || msg.contains("SRV", true) ||
+                msg.contains("resolve", true) ->
+                "Could not resolve the host. Check the URI and network."
+            else -> (t.message ?: t.javaClass.simpleName)
         }
         return Exception(hint.take(240), t)
     }

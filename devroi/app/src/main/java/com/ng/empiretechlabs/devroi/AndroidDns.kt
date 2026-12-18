@@ -135,10 +135,21 @@ object AndroidDns {
             }
             else -> path = "/"
         }
+
+        // Atlas publishes authSource/replicaSet in a TXT record — merge without JNDI.
+        val allowedTxt = setOf("authSource", "replicaSet", "loadBalanced")
+        runCatching {
+            lookup(hostOnly, "TXT").forEach { txt ->
+                txt.split('&').filter { it.isNotBlank() }.forEach { pair ->
+                    val (k, v) = pair.split('=', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                    if (k in allowedTxt && k !in params) params[k] = v
+                }
+            }
+        }
+
         if (!params.keys.any { it.equals("ssl", true) || it.equals("tls", true) }) {
             params["ssl"] = "true"
         }
-        // srv spreads to multiple hosts; retryWrites is common on Atlas URIs — keep as-is.
         val auth = if (userInfo != null) "$userInfo@" else ""
         val query = params.entries.joinToString("&") { "${it.key}=${it.value}" }
         return "mongodb://$auth${hosts.joinToString(",")}$path?$query"
