@@ -1,6 +1,24 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/** Signing from MONGOPLI_KEYSTORE env or keystore.properties; null = unsigned. */
+fun Project.releaseSigning(): com.android.build.api.dsl.ApkSigningConfig? {
+    val f = System.getenv("MONGOPLI_KEYSTORE")?.let(::File) ?: rootProject.file("keystore.properties")
+    if (!f.exists()) return null
+    val p = Properties().apply { f.inputStream().use { load(it) } }
+    return android.signingConfigs.create("release") {
+        storeFile = f.absoluteFile.parentFile.resolve(p.getProperty("storeFile"))
+        storePassword = p.getProperty("storePassword")
+        keyAlias = p.getProperty("keyAlias")
+        keyPassword = p.getProperty("keyPassword")
+        enableV1Signing = false
+        enableV2Signing = true
+        enableV3Signing = true
+    }
 }
 
 android {
@@ -19,6 +37,7 @@ android {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = releaseSigning()
         }
     }
     compileOptions {
