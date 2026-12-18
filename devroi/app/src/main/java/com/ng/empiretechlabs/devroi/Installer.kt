@@ -1,4 +1,4 @@
-package com.empiretechlabs.devroi
+package com.ng.empiretechlabs.devroi
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -54,7 +54,7 @@ object Installer {
         }
     }
 
-    internal const val EXTRA_PKG = "com.empiretechlabs.devroi.PKG"
+    internal const val EXTRA_PKG = "com.ng.empiretechlabs.devroi.PKG"
 }
 
 class InstallReceiver : BroadcastReceiver() {

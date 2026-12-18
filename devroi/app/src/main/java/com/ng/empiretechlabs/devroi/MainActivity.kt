@@ -1,4 +1,4 @@
-package com.empiretechlabs.devroi
+package com.ng.empiretechlabs.devroi
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -77,7 +77,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
-        const val ACTION_UPDATES = "com.empiretechlabs.devroi.UPDATES"
+        const val ACTION_UPDATES = "com.ng.empiretechlabs.devroi.UPDATES"
     }
 
     private var openUpdates: (() -> Unit)? = null

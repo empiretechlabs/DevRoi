@@ -22,16 +22,16 @@ fun Project.releaseSigning(): com.android.build.api.dsl.ApkSigningConfig? {
 }
 
 android {
-    namespace = "com.empiretechlabs.devroi"
+    namespace = "com.ng.empiretechlabs.devroi"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
     defaultConfig {
-        applicationId = "com.empiretechlabs.devroi"
+        applicationId = "com.ng.empiretechlabs.devroi"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.1"
+        versionCode = 4
+        versionName = "0.1.2"
     }
     buildTypes {
         release {
