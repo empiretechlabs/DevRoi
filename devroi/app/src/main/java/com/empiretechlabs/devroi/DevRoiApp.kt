@@ -12,5 +12,7 @@ class DevRoiApp : Application() {
         super.onCreate()
         store = ConnectionStore(this)
         mongo = MongoSession()
+        SelfUpdate.schedule(this)
+        SelfUpdate.load(this)
     }
 }

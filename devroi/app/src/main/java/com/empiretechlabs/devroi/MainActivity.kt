@@ -2,11 +2,13 @@ package com.empiretechlabs.devroi
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +22,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -61,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -70,20 +76,55 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val ACTION_UPDATES = "com.empiretechlabs.devroi.UPDATES"
+    }
+
+    private var openUpdates: (() -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as DevRoiApp
+        runCatching {
+            SelfUpdate.schedule(applicationContext)
+            SelfUpdate.load(applicationContext)
+        }
         setContent {
             DevRoiTheme {
-                AppRoot(app.store, app.mongo)
+                var wantUpdates by remember { mutableStateOf(intent?.action == ACTION_UPDATES) }
+                openUpdates = { wantUpdates = true }
+                LaunchedEffect(Unit) {
+                    Installer.events.collect { ev ->
+                        when (ev) {
+                            is InstallEvent.NeedsConfirmation -> startActivity(ev.confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            is InstallEvent.Failure -> if (ev.packageName == packageName) SelfUpdate.failed(ev.message)
+                            is InstallEvent.Success -> Unit
+                        }
+                    }
+                }
+                AppRoot(
+                    store = app.store,
+                    mongo = app.mongo,
+                    openUpdates = wantUpdates,
+                    onUpdatesConsumed = { wantUpdates = false },
+                )
             }
         }
+        if (intent?.action == ACTION_UPDATES) openUpdates?.invoke()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_UPDATES) openUpdates?.invoke()
     }
 }
 
 private sealed class Screen {
-    data object Home : Screen()
+    data object Hub : Screen()
+    data object Updates : Screen()
+    data object MongoHome : Screen()
     data object Databases : Screen()
     data class Collections(val db: String) : Screen()
     data class Documents(val db: String, val coll: String) : Screen()
@@ -92,8 +133,13 @@ private sealed class Screen {
 }
 
 @Composable
-private fun AppRoot(store: ConnectionStore, mongo: MongoSession) {
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+private fun AppRoot(
+    store: ConnectionStore,
+    mongo: MongoSession,
+    openUpdates: Boolean,
+    onUpdatesConsumed: () -> Unit,
+) {
+    var screen by remember { mutableStateOf<Screen>(Screen.Hub) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var showSystem by remember { mutableStateOf(false) }
@@ -101,6 +147,14 @@ private fun AppRoot(store: ConnectionStore, mongo: MongoSession) {
     var tick by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val saved by store.connections.collectAsState(initial = emptyList())
+    val updateState by SelfUpdate.state.collectAsState()
+
+    LaunchedEffect(openUpdates) {
+        if (openUpdates) {
+            screen = Screen.Updates
+            onUpdatesConsumed()
+        }
+    }
 
     fun run(block: suspend () -> Unit) {
         scope.launch {
@@ -126,9 +180,16 @@ private fun AppRoot(store: ConnectionStore, mongo: MongoSession) {
     }
 
     when (val s = screen) {
-        Screen.Home -> HomeScreen(
-            saved = saved, busy = busy, message = message,
+        Screen.Hub -> HubScreen(
+            updateAvailable = updateState.available,
             onAbout = { about = true },
+            onUpdates = { screen = Screen.Updates },
+            onOpenMongo = { screen = Screen.MongoHome },
+        )
+        Screen.Updates -> SelfUpdateScreen(onBack = { screen = Screen.Hub })
+        Screen.MongoHome -> MongoHomeScreen(
+            saved = saved, busy = busy, message = message,
+            onBack = { screen = Screen.Hub },
             onConnect = { uri, name, doSave ->
                 run {
                     mongo.connect(uri)
@@ -149,7 +210,7 @@ private fun AppRoot(store: ConnectionStore, mongo: MongoSession) {
         Screen.Databases -> DatabasesScreen(
             busy = busy, message = message, showSystem = showSystem, reloadKey = tick,
             onShowSystem = { showSystem = it; tick++ },
-            onBack = { run { mongo.disconnect(); screen = Screen.Home } },
+            onBack = { run { mongo.disconnect(); screen = Screen.MongoHome } },
             onReload = { tick++ },
             load = { mongo.databases(showSystem) },
             onOpen = { screen = Screen.Collections(it); tick++ },
@@ -202,34 +263,46 @@ private fun AppRoot(store: ConnectionStore, mongo: MongoSession) {
 }
 
 @Composable
-private fun HomeScreen(
-    saved: List<SavedConnection>,
-    busy: Boolean,
-    message: String,
+private fun HubScreen(
+    updateAvailable: SelfUpdate.Release?,
     onAbout: () -> Unit,
-    onConnect: (String, String, Boolean) -> Unit,
-    onOpenSaved: (SavedConnection) -> Unit,
-    onForget: (String) -> Unit,
+    onUpdates: () -> Unit,
+    onOpenMongo: () -> Unit,
 ) {
-    var uri by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
-    var save by remember { mutableStateOf(true) }
-    var adding by remember { mutableStateOf(saved.isEmpty()) }
+    val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    val version = remember { SelfUpdate.installedVersion(ctx) }
 
     LazyColumn(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(top = 20.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
+                        Text(
+                            stringResource(R.string.hub_tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            stringResource(R.string.hub_version, version),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
                         }
                         DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.upd_menu)) },
+                                leadingIcon = { Icon(Icons.Default.Download, null) },
+                                onClick = { menu = false; onUpdates() },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.about)) },
                                 leadingIcon = { Icon(Icons.Outlined.Info, null) },
@@ -238,52 +311,232 @@ private fun HomeScreen(
                         }
                     }
                 }
-                if (adding || saved.isEmpty()) {
-                    Text(stringResource(R.string.home_intro), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = uri, onValueChange = { uri = it },
-                        label = { Text(stringResource(R.string.uri_label)) },
-                        placeholder = { Text(stringResource(R.string.uri_hint)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = name, onValueChange = { name = it },
-                        label = { Text(stringResource(R.string.name_optional)) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Switch(checked = save, onCheckedChange = { save = it })
-                        Text(stringResource(R.string.save_connection), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(enabled = !busy && uri.isNotBlank(), onClick = { onConnect(uri.trim(), name, save) }) {
-                            Text(stringResource(R.string.connect))
-                        }
-                        if (saved.isNotEmpty()) TextButton(onClick = { adding = false; uri = ""; name = "" }) {
-                            Text(stringResource(R.string.cancel))
-                        }
-                    }
-                } else {
-                    Button(onClick = { adding = true }) { Text(stringResource(R.string.connect)) }
-                }
-                StatusLine(busy, message)
             }
         }
-        if (saved.isNotEmpty()) {
-            item { Text(stringResource(R.string.saved), style = MaterialTheme.typography.titleMedium) }
-            items(saved, key = { it.id }) { c ->
-                ListCard(
-                    title = c.name,
-                    subtitle = maskUri(c.uri),
-                    icon = { Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.primary) },
-                    onClick = { onOpenSaved(c) },
-                    trailing = {
-                        IconButton(onClick = { onForget(c.id) }) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.forget))
+
+        updateAvailable?.let { r ->
+            item(key = "update") {
+                Card(
+                    Modifier.fillMaxWidth().clickable(onClick = onUpdates),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                ) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(Icons.Default.Download, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.upd_available, r.version),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                stringResource(R.string.upd_banner_action),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         }
-                    },
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                stringResource(R.string.hub_tools),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+
+        item {
+            ToolTile(
+                title = stringResource(R.string.tool_mongo_title),
+                subtitle = stringResource(R.string.tool_mongo_desc),
+                icon = Icons.Default.Storage,
+                onClick = onOpenMongo,
+            )
+        }
+
+        item {
+            ToolTile(
+                title = stringResource(R.string.tool_coming_title),
+                subtitle = stringResource(R.string.tool_coming_desc),
+                icon = Icons.Default.Add,
+                enabled = false,
+                onClick = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToolTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    val container = if (enabled) {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        colors = CardDefaults.cardColors(containerColor = container),
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    null,
+                    tint = if (enabled) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (enabled) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MongoHomeScreen(
+    saved: List<SavedConnection>,
+    busy: Boolean,
+    message: String,
+    onBack: () -> Unit,
+    onConnect: (String, String, Boolean) -> Unit,
+    onOpenSaved: (SavedConnection) -> Unit,
+    onForget: (String) -> Unit,
+) {
+    var uri by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var save by remember { mutableStateOf(true) }
+    var adding by remember { mutableStateOf(saved.isEmpty()) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(stringResource(R.string.tool_mongo_title))
+                        Text(
+                            stringResource(R.string.tool_mongo_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    }
+                },
+            )
+        },
+    ) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (adding || saved.isEmpty()) {
+                        Text(stringResource(R.string.home_intro), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(
+                            value = uri, onValueChange = { uri = it },
+                            label = { Text(stringResource(R.string.uri_label)) },
+                            placeholder = { Text(stringResource(R.string.uri_hint)) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = name, onValueChange = { name = it },
+                            label = { Text(stringResource(R.string.name_optional)) },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Switch(checked = save, onCheckedChange = { save = it })
+                            Text(stringResource(R.string.save_connection), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = !busy && uri.isNotBlank(), onClick = { onConnect(uri.trim(), name, save) }) {
+                                Text(stringResource(R.string.connect))
+                            }
+                            if (saved.isNotEmpty()) TextButton(onClick = { adding = false; uri = ""; name = "" }) {
+                                Text(stringResource(R.string.cancel))
+                            }
+                        }
+                    } else {
+                        Button(onClick = { adding = true }) { Text(stringResource(R.string.connect)) }
+                    }
+                    StatusLine(busy, message)
+                }
+            }
+            if (saved.isNotEmpty()) {
+                item { Text(stringResource(R.string.saved), style = MaterialTheme.typography.titleMedium) }
+                items(saved, key = { it.id }) { c ->
+                    ListCard(
+                        title = c.name,
+                        subtitle = maskUri(c.uri),
+                        icon = { Icon(Icons.Default.Storage, null, tint = MaterialTheme.colorScheme.primary) },
+                        onClick = { onOpenSaved(c) },
+                        trailing = {
+                            IconButton(onClick = { onForget(c.id) }) {
+                                Icon(Icons.Default.Delete, stringResource(R.string.forget))
+                            }
+                        },
+                    )
+                }
             }
         }
     }

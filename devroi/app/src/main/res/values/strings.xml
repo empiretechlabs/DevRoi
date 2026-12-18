@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DevRoi</string>
+    <string name="hub_tagline">Developer tools for your phone</string>
+    <string name="hub_tools">Tools</string>
+    <string name="hub_version">Version %1$s</string>
+    <string name="tool_mongo_title">MongoDB</string>
+    <string name="tool_mongo_desc">Paste a URI · browse databases, collections and documents</string>
+    <string name="tool_coming_title">More tools</string>
+    <string name="tool_coming_desc">New utilities will land here as the hub grows</string>
     <string name="home_intro">Paste a MongoDB URI. DevRoi lists databases, collections and documents — like folders on a phone.</string>
     <string name="uri_label">MongoDB URI</string>
     <string name="uri_hint">mongodb://… or mongodb+srv://…</string>
@@ -26,7 +33,7 @@
     <string name="more_options">More options</string>
     <string name="theme">Theme</string>
     <string name="about">About</string>
-    <string name="about_text">DevRoi is Empire Tech Labs’ hub for developer tools on Android. This build browses MongoDB: paste an address, open folders, stay connected to your cluster on this phone.</string>
+    <string name="about_text">DevRoi is Empire Tech Labs’ hub for developer tools on Android. Open a tool from the dashboard. Updates come from GitHub releases when you ask.</string>
     <string name="empty_dbs">No databases (or none you can see).</string>
     <string name="empty_cols">No collections in this database.</string>
     <string name="empty_docs">No documents match.</string>
@@ -39,4 +46,24 @@
     <string name="show_system">Show system databases</string>
     <string name="stats">Stats</string>
     <string name="load_more">Load more</string>
+
+    <string name="upd_menu">Check for updates</string>
+    <string name="upd_title">Updates</string>
+    <string name="upd_switch">Check for new versions</string>
+    <string name="upd_switch_desc">Once a day, from DevRoi releases on GitHub. Nothing about you is sent.</string>
+    <string name="upd_installed">Installed: %1$s</string>
+    <string name="upd_latest">You have the latest version</string>
+    <string name="upd_available">DevRoi %1$s is available</string>
+    <string name="upd_check">Check now</string>
+    <string name="upd_checking">Checking…</string>
+    <string name="upd_failed">Could not check: %1$s</string>
+    <string name="upd_downloading">Downloading… %1$d%%</string>
+    <string name="upd_bad_file">The downloaded file is not a newer DevRoi, so it was not installed</string>
+    <string name="upd_channel">App update</string>
+    <string name="upd_notif_text">Tap to see what’s new and update</string>
+    <string name="upd_blocked">Notifications about new versions are off in Android</string>
+    <string name="upd_allow">Allow</string>
+    <string name="upd_install">Update</string>
+    <string name="upd_whats_new">What’s new</string>
+    <string name="upd_banner_action">See what’s new</string>
 </resources>
