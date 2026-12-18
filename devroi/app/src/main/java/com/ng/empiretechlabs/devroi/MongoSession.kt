@@ -1,5 +1,6 @@
 package com.ng.empiretechlabs.devroi
 
+import android.util.Log
 import com.mongodb.ConnectionString
 import com.mongodb.MongoClientSettings
 import com.mongodb.client.MongoClient
@@ -32,25 +33,44 @@ class MongoSession {
         require(trimmed.startsWith("mongodb://") || trimmed.startsWith("mongodb+srv://")) {
             "URI must start with mongodb:// or mongodb+srv://"
         }
+
+        AndroidDns.ensureConfigured()
+
+        // Prefer expanding SRV ourselves so the driver never touches JNDI on Android.
+        val connectUri = if (trimmed.startsWith("mongodb+srv://")) {
+            runCatching { AndroidDns.expandSrvUri(trimmed) }
+                .onFailure { Log.w(TAG, "SRV expand failed, using driver dnsClient: $it") }
+                .getOrDefault(trimmed)
+        } else {
+            trimmed
+        }
+        Log.i(TAG, "Connecting (${if (connectUri.startsWith("mongodb+srv")) "srv" else "direct"})")
+
         var created: MongoClient? = null
         try {
-            val settings = MongoClientSettings.builder()
-                .applyConnectionString(ConnectionString(trimmed))
-                // Android has no JNDI — required for mongodb+srv:// (Atlas).
+            val builder = MongoClientSettings.builder()
+                .applyConnectionString(ConnectionString(connectUri))
                 .dnsClient(AndroidDns.client())
                 .applyToSocketSettings {
-                    it.connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+                    it.connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
                 }
                 .applyToClusterSettings {
-                    it.serverSelectionTimeout(20, TimeUnit.SECONDS)
+                    it.serverSelectionTimeout(25, TimeUnit.SECONDS)
                 }
-                .build()
-            created = MongoClients.create(settings)
-            // Force a round-trip so a bad URI fails here, not on first browse.
-            created.listDatabaseNames().first()
+                // Avoid optional native compressors that can crash on some devices.
+                .compressorList(emptyList())
+
+            created = MongoClients.create(builder.build())
+            // Round-trip; empty account still returns at least nothing without throwing.
+            created.listDatabaseNames().into(mutableListOf())
             client = created
             created = null
             this@MongoSession.uri = trimmed
+        } catch (t: Throwable) {
+            runCatching { created?.close() }
+            created = null
+            Log.e(TAG, "connect failed", t)
+            throw wrapConnectError(t)
         } finally {
             runCatching { created?.close() }
         }
@@ -149,4 +169,24 @@ class MongoSession {
 
     private fun isSystemDb(name: String) =
         name == "admin" || name == "local" || name == "config"
+
+    private fun wrapConnectError(t: Throwable): Exception {
+        val msg = t.message ?: t.javaClass.simpleName
+        val hint = when {
+            msg.contains("JNDI", true) || msg.contains("javax.naming", true) ->
+                "DNS/SRV failed on Android. Try again or use a mongodb:// URI."
+            msg.contains("Timed out", true) || msg.contains("timeout", true) ->
+                "Could not reach the cluster (timeout). Check network and URI."
+            msg.contains("not authorized", true) || msg.contains("Authentication", true) ->
+                "Authentication failed. Check user and password."
+            msg.contains("UnknownHost", true) || msg.contains("SRV", true) ->
+                "Could not resolve the host. Check the URI."
+            else -> msg
+        }
+        return Exception(hint.take(240), t)
+    }
+
+    companion object {
+        private const val TAG = "DevRoiMongo"
+    }
 }

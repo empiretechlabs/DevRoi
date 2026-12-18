@@ -30,13 +30,14 @@ android {
         applicationId = "com.ng.empiretechlabs.devroi"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.1.3"
+        versionCode = 6
+        versionName = "0.1.4"
     }
     buildTypes {
         release {
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Mongo sync driver + R8 has been crashy on Connect; keep release unminified until stable.
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = releaseSigning()
         }
     }
@@ -65,7 +66,10 @@ dependencies {
     implementation(libs.compose.material.icons)
     implementation(libs.activity.compose)
     implementation(libs.coroutines.android)
-    implementation(libs.mongodb.sync)
+    implementation(libs.mongodb.sync) {
+        // Java records codec can VerifyError/crash on older Android when the driver loads.
+        exclude(group = "org.mongodb", module = "bson-record-codec")
+    }
     implementation(libs.dnsjava)
     implementation(libs.slf4j.nop)
     implementation(libs.datastore)

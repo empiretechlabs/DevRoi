@@ -156,6 +156,7 @@ private fun AppRoot(
         }
     }
 
+    val ctx = LocalContext.current
     fun run(block: suspend () -> Unit) {
         scope.launch {
             busy = true
@@ -164,7 +165,9 @@ private fun AppRoot(
                 block()
             } catch (t: Throwable) {
                 // LinkageError (missing JNDI on Android) is not an Exception — must not crash the app.
-                message = (t.message ?: t.javaClass.simpleName).take(240)
+                val text = (t.message ?: t.javaClass.simpleName).take(240)
+                message = text
+                Toast.makeText(ctx, text, Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
             }
