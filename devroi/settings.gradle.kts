@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "mongopli"
+rootProject.name = "DevRoi"
 include(":app")

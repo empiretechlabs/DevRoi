@@ -1,4 +1,4 @@
-package com.empiretechlabs.mongopli
+package com.empiretechlabs.devroi
 
 import com.mongodb.ConnectionString
 import com.mongodb.MongoClientSettings

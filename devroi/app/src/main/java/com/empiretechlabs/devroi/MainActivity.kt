@@ -1,4 +1,4 @@
-package com.empiretechlabs.mongopli
+package com.empiretechlabs.devroi
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -73,9 +73,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val app = application as MongopliApp
+        val app = application as DevRoiApp
         setContent {
-            MongopliTheme {
+            DevRoiTheme {
                 AppRoot(app.store, app.mongo)
             }
         }

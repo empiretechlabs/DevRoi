@@ -1,4 +1,4 @@
-package com.empiretechlabs.mongopli
+package com.empiretechlabs.devroi
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -11,7 +11,7 @@ import org.json.JSONObject
 
 data class SavedConnection(val id: String, val name: String, val uri: String)
 
-private val Context.dataStore by preferencesDataStore("mongopli")
+private val Context.dataStore by preferencesDataStore("devroi")
 
 class ConnectionStore(private val context: Context) {
     private val key = stringPreferencesKey("connections")

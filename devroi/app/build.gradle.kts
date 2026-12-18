@@ -5,9 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-/** Signing from MONGOPLI_KEYSTORE env or keystore.properties; null = unsigned. */
+/** Signing from DEVROI_KEYSTORE env or keystore.properties; null = unsigned. */
 fun Project.releaseSigning(): com.android.build.api.dsl.ApkSigningConfig? {
-    val f = System.getenv("MONGOPLI_KEYSTORE")?.let(::File) ?: rootProject.file("keystore.properties")
+    val f = System.getenv("DEVROI_KEYSTORE")?.let(::File) ?: rootProject.file("keystore.properties")
     if (!f.exists()) return null
     val p = Properties().apply { f.inputStream().use { load(it) } }
     return android.signingConfigs.create("release") {
@@ -22,15 +22,15 @@ fun Project.releaseSigning(): com.android.build.api.dsl.ApkSigningConfig? {
 }
 
 android {
-    namespace = "com.empiretechlabs.mongopli"
+    namespace = "com.empiretechlabs.devroi"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
     defaultConfig {
-        applicationId = "com.empiretechlabs.mongopli"
+        applicationId = "com.empiretechlabs.devroi"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0"
     }
     buildTypes {

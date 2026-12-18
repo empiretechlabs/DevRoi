@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mongopli</string>
-    <string name="home_intro">Paste a MongoDB URI. Mongopli lists databases, collections and documents — like folders on a phone.</string>
+    <string name="app_name">DevRoi</string>
+    <string name="home_intro">Paste a MongoDB URI. DevRoi lists databases, collections and documents — like folders on a phone.</string>
     <string name="uri_label">MongoDB URI</string>
     <string name="uri_hint">mongodb://… or mongodb+srv://…</string>
     <string name="connect">Connect</string>
@@ -26,7 +26,7 @@
     <string name="more_options">More options</string>
     <string name="theme">Theme</string>
     <string name="about">About</string>
-    <string name="about_text">Mongopli browses MongoDB the way Wrappli wraps websites: paste an address, open folders, stay signed into your cluster on this phone. Free software by Empire Tech Labs.</string>
+    <string name="about_text">DevRoi is Empire Tech Labs’ hub for developer tools on Android. This build browses MongoDB: paste an address, open folders, stay connected to your cluster on this phone.</string>
     <string name="empty_dbs">No databases (or none you can see).</string>
     <string name="empty_cols">No collections in this database.</string>
     <string name="empty_docs">No documents match.</string>

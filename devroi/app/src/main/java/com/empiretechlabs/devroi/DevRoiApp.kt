@@ -1,8 +1,8 @@
-package com.empiretechlabs.mongopli
+package com.empiretechlabs.devroi
 
 import android.app.Application
 
-class MongopliApp : Application() {
+class DevRoiApp : Application() {
     lateinit var store: ConnectionStore
         private set
     lateinit var mongo: MongoSession

@@ -1,4 +1,4 @@
-package com.empiretechlabs.mongopli
+package com.empiretechlabs.devroi
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -14,7 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 
 /** Same approach as Wrappli: dynamic colors when the phone supports them. */
 @Composable
-fun MongopliTheme(content: @Composable () -> Unit) {
+fun DevRoiTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val context = LocalContext.current
     val scheme: ColorScheme = when {
