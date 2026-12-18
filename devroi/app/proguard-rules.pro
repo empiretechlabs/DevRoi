@@ -1,6 +1,12 @@
 -keep class com.mongodb.** { *; }
 -keep class org.bson.** { *; }
+-keep class org.xbill.DNS.** { *; }
+-keep class com.ng.empiretechlabs.devroi.** { *; }
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, Exception
 -dontwarn com.mongodb.**
 -dontwarn org.bson.**
+-dontwarn org.xbill.DNS.**
 -dontwarn javax.naming.**
 -dontwarn javax.net.ssl.**
+-dontwarn org.slf4j.**
+-dontwarn io.netty.**

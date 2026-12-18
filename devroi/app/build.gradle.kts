@@ -30,8 +30,8 @@ android {
         applicationId = "com.ng.empiretechlabs.devroi"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.2"
+        versionCode = 5
+        versionName = "0.1.3"
     }
     buildTypes {
         release {
@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.coroutines.android)
     implementation(libs.mongodb.sync)
+    implementation(libs.dnsjava)
+    implementation(libs.slf4j.nop)
     implementation(libs.datastore)
     implementation(libs.navigation.compose)
     testImplementation(libs.junit)

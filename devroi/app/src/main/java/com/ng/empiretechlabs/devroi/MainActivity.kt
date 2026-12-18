@@ -162,8 +162,9 @@ private fun AppRoot(
             message = ""
             try {
                 block()
-            } catch (e: Exception) {
-                message = e.message?.take(240) ?: "Error"
+            } catch (t: Throwable) {
+                // LinkageError (missing JNDI on Android) is not an Exception — must not crash the app.
+                message = (t.message ?: t.javaClass.simpleName).take(240)
             } finally {
                 busy = false
             }

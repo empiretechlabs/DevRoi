@@ -5,6 +5,8 @@ composeBom = "2026.11.01"
 activityCompose = "1.13.0"
 coroutines = "1.11.0"
 mongodb = "5.2.1"
+dnsjava = "3.6.3"
+slf4j = "2.0.16"
 datastore = "1.1.7"
 navigation = "2.9.0"
 junit = "4.13.2"
@@ -17,6 +19,8 @@ compose-material-icons = { group = "androidx.compose.material", name = "material
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 mongodb-sync = { group = "org.mongodb", name = "mongodb-driver-sync", version.ref = "mongodb" }
+dnsjava = { group = "dnsjava", name = "dnsjava", version.ref = "dnsjava" }
+slf4j-nop = { group = "org.slf4j", name = "slf4j-nop", version.ref = "slf4j" }
 datastore = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

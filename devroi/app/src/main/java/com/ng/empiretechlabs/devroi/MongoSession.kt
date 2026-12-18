@@ -28,17 +28,32 @@ class MongoSession {
 
     suspend fun connect(uri: String) = withContext(Dispatchers.IO) {
         disconnectLocked()
-        val trimmed = uri.trim()
-        val settings = MongoClientSettings.builder()
-            .applyConnectionString(ConnectionString(trimmed))
-            .applyToSocketSettings { it.connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS) }
-            .applyToClusterSettings { it.serverSelectionTimeout(15, TimeUnit.SECONDS) }
-            .build()
-        val c = MongoClients.create(settings)
-        // Force a round-trip so a bad URI fails here, not on first browse.
-        c.listDatabaseNames().into(mutableListOf())
-        client = c
-        this@MongoSession.uri = trimmed
+        val trimmed = uri.trim().replace("\n", "").replace("\r", "")
+        require(trimmed.startsWith("mongodb://") || trimmed.startsWith("mongodb+srv://")) {
+            "URI must start with mongodb:// or mongodb+srv://"
+        }
+        var created: MongoClient? = null
+        try {
+            val settings = MongoClientSettings.builder()
+                .applyConnectionString(ConnectionString(trimmed))
+                // Android has no JNDI — required for mongodb+srv:// (Atlas).
+                .dnsClient(AndroidDns.client())
+                .applyToSocketSettings {
+                    it.connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+                }
+                .applyToClusterSettings {
+                    it.serverSelectionTimeout(20, TimeUnit.SECONDS)
+                }
+                .build()
+            created = MongoClients.create(settings)
+            // Force a round-trip so a bad URI fails here, not on first browse.
+            created.listDatabaseNames().first()
+            client = created
+            created = null
+            this@MongoSession.uri = trimmed
+        } finally {
+            runCatching { created?.close() }
+        }
     }
 
     suspend fun disconnect() = withContext(Dispatchers.IO) { disconnectLocked() }
